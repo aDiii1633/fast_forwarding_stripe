@@ -10,6 +10,10 @@ export function getStripe(): Stripe {
   return (client ??= new Stripe(key, { appInfo: { name: "FastForward" } }));
 }
 
+// The sandbox is an Indian Stripe account: India export rules reject card charges to overseas
+// customers unless the customer has a name AND address. All our customers are US, so give them one.
+export const US_ADDRESS = { line1: "510 Townsend St", city: "San Francisco", state: "CA", postal_code: "94103", country: "US" };
+
 export type Catalog = {
   cpa: { week: string; monthV1: string; monthV2: string; year: string; payg: string; meterEvent: string };
   ff: { platform: string; usage: string; pack: string; meterEvent: string };

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { PLANS } from "@/lib/rules";
 import { readStore, updateStore } from "@/lib/store";
-import { ensureCatalog, getStripe } from "@/lib/stripe";
+import { ensureCatalog, getStripe, US_ADDRESS } from "@/lib/stripe";
 
 const Body = z.object({ plan: z.enum(["week", "month", "year"]) });
 
@@ -16,8 +16,10 @@ export async function POST(req: Request) {
     const { cpa } = await ensureCatalog();
     let customer = readStore().cpaUser.customerId;
     if (!customer) {
-      customer = (await stripe.customers.create({ name: "ff_ CPA demo user (US)", email: "cpa-demo@example.com", metadata: { ff: "cpa_demo" } })).id;
+      customer = (await stripe.customers.create({ name: "ff_ CPA demo user (US)", email: "cpa-demo@example.com", address: US_ADDRESS, metadata: { ff: "cpa_demo" } })).id;
       updateStore((s) => (s.cpaUser.customerId = customer));
+    } else {
+      await stripe.customers.update(customer, { address: US_ADDRESS }); // backfill for India export rules
     }
     const price = plan === "month" ? cpa.monthV1 : cpa[plan];
     const origin = new URL(req.url).origin;

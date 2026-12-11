@@ -6,7 +6,7 @@ import { compare, cutoffDay, expectedCharges, type Actual, type Charge, type Fin
 import { customerMonths, PAYG, PLANS, sortActions, type Scenario } from "./rules";
 import { buildScenarios, explainFindings } from "./scenarios";
 import { readStore, updateStore, type Store } from "./store";
-import { ensureCatalog, getStripe } from "./stripe";
+import { ensureCatalog, getStripe, US_ADDRESS } from "./stripe";
 
 export type ScenarioResult = {
   scenario: Scenario;
@@ -66,6 +66,7 @@ async function runScenario(r: ScenarioResult, fixes: Store["fixes"]) {
     test_clock: clock.id,
     name: `ff_sim ${s.id}`,
     email: `ff-sim-${s.id}@example.com`,
+    address: US_ADDRESS,
     payment_method: "pm_card_visa",
     invoice_settings: { default_payment_method: "pm_card_visa" },
     metadata: { ff_sim: "1" },

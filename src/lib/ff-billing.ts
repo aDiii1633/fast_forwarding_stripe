@@ -2,7 +2,7 @@
 // + $100 prepaid packs turned into credit grants. Access is granted only from verified webhooks.
 import type Stripe from "stripe";
 import { readStore, updateStore, type Store } from "./store";
-import { ensureCatalog, getStripe } from "./stripe";
+import { ensureCatalog, getStripe, US_ADDRESS } from "./stripe";
 
 export class GuardError extends Error {}
 
@@ -16,8 +16,9 @@ export function checkGuard(store: Store, units: number) {
 
 async function ensureCustomer(): Promise<string> {
   const existing = readStore().account.customerId;
-  if (existing) return existing;
-  const c = await getStripe().customers.create({ name: "ff_ CPA team (FastForward customer)", email: "billing@example.com", metadata: { ff: "workspace" } });
+  // Older customers were created without an address; backfill it so India export rules let renewals charge.
+  if (existing) return (await getStripe().customers.update(existing, { address: US_ADDRESS })).id;
+  const c = await getStripe().customers.create({ name: "ff_ CPA team (FastForward customer)", email: "billing@example.com", address: US_ADDRESS, metadata: { ff: "workspace" } });
   updateStore((s) => (s.account.customerId = c.id));
   return c.id;
 }
