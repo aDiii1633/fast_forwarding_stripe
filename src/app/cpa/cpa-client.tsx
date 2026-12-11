@@ -25,7 +25,9 @@ export default function CpaClient() {
   useEffect(() => {
     const paid = new URLSearchParams(window.location.search).get("paid");
     let alive = true;
-    void fetch("/api/state", { cache: "no-store" })
+    const synced = paid ? new Promise((r) => setTimeout(r, 2500)).then(() => fetch("/api/sync", { method: "POST" })) : Promise.resolve();
+    void synced
+      .then(() => fetch("/api/state", { cache: "no-store" }))
       .then((r) => r.json())
       .then((s) => {
         if (!alive) return;

@@ -62,11 +62,13 @@ export default function Dashboard() {
       : q.get("paid") === "pack" ? "Pack paid. The webhook turns it into a $100 credit grant…"
       : q.get("cancelled") ? "Checkout cancelled. Nothing was charged." : undefined;
     let alive = true;
-    void getState(true).then((s) => {
+    // Back from Checkout: give the webhook a moment, then let the server double-check with Stripe.
+    const synced = q.get("paid") ? new Promise((r) => setTimeout(r, 2500)).then(() => fetch("/api/sync", { method: "POST" })) : Promise.resolve();
+    void synced.then(() => getState(true)).then((s) => {
       if (!alive) return;
       setState(s);
       setBilling({ view: s.billing, error: s.billingError });
-      if (note) setBanner(note);
+      if (note) setBanner(s.account.status === "active" && q.get("paid") === "platform" ? "Payment confirmed by Stripe. Runs unlocked." : note);
     });
     return () => {
       alive = false;
@@ -214,6 +216,11 @@ export default function Dashboard() {
                 )}
                 <button disabled={busy || !ready || state.account.status !== "active"} onClick={() => checkout("pack")} className="flex-1 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40">Buy $100 prepaid pack</button>
               </div>
+              {state.account.status !== "active" && (
+                <button disabled={busy || !ready} onClick={() => act(() => post("/api/sync"))} className="mt-2 text-[11px] text-[#7f8cff] underline disabled:opacity-50">
+                  Already paid? Sync with Stripe
+                </button>
+              )}
               <p className="mt-2 text-[11px] text-slate-500">Test card 4242 4242 4242 4242 · decline 4000 0000 0000 0002 · 3DS 4000 0000 0000 3220</p>
             </div>
           </div>

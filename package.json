@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "webhooks": "stripe listen --forward-to localhost:3000/api/webhooks/stripe"
+    "webhooks": "stripe listen --events checkout.session.completed,invoice.paid,invoice.payment_failed,customer.subscription.deleted --forward-to localhost:3000/api/webhooks/stripe"
   },
   "dependencies": {
     "next": "16.5.1",

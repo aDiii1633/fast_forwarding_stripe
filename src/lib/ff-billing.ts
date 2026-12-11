@@ -99,40 +99,63 @@ export async function billingView(): Promise<BillingView> {
 
 const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id);
 
+/**
+ * Grants what a completed Checkout Session paid for. Called by the webhook, and by sync below.
+ * Each session is applied once (so a pack never becomes two credit grants).
+ */
+export async function applyCheckoutSession(s: Stripe.Checkout.Session): Promise<string> {
+  if (s.status !== "complete" || (s.payment_status !== "paid" && s.payment_status !== "no_payment_required")) return "not paid";
+  const key = `cs:${s.id}`;
+  if (readStore().processedEvents.includes(key)) return "already applied";
+  const kind = s.metadata?.kind;
+  let note = "ignored checkout";
+  if (kind === "ff_platform") {
+    updateStore((st) => {
+      st.account.customerId = idOf(s.customer);
+      st.account.subscriptionId = idOf(s.subscription);
+      st.account.status = "active";
+    });
+    note = "ff plan active";
+  } else if (kind === "ff_pack") {
+    await getStripe().billing.creditGrants.create({
+      customer: idOf(s.customer)!,
+      name: "ff_ $100 prepaid pack",
+      category: "paid",
+      amount: { type: "monetary", monetary: { currency: "usd", value: 10000 } },
+      applicability_config: { scope: { price_type: "metered" } },
+    });
+    updateStore((st) => (st.account.packs += 1));
+    note = "credit grant created";
+  } else if (kind === "cpa_plan") {
+    const plan = s.metadata?.plan as Store["cpaUser"]["plan"];
+    updateStore((st) => (st.cpaUser = { ...st.cpaUser, plan, customerId: idOf(s.customer) }));
+    note = `cpa plan ${plan}`;
+  }
+  updateStore((st) => (st.processedEvents = [key, ...st.processedEvents].slice(0, 1000)));
+  return note;
+}
+
+/**
+ * Safety net when a webhook was missed (listener not running): the SERVER asks Stripe for the
+ * customer's recent Checkout Sessions and applies the paid ones. Never trusts the browser redirect.
+ */
+export async function syncCheckouts(): Promise<string[]> {
+  const { account, cpaUser } = readStore();
+  const stripe = getStripe();
+  const notes: string[] = [];
+  for (const customer of [account.customerId, cpaUser.customerId]) {
+    if (!customer) continue;
+    const list = await stripe.checkout.sessions.list({ customer, limit: 10 });
+    for (const s of [...list.data].reverse()) notes.push(await applyCheckoutSession(s));
+  }
+  return notes;
+}
+
 /** Webhook side effects. Returns a short note for logs. Unknown customers (test-clock sims) are ignored. */
 export async function handleEvent(event: Stripe.Event): Promise<string> {
-  const stripe = getStripe();
   const { account, cpaUser } = readStore();
 
-  if (event.type === "checkout.session.completed") {
-    const s = event.data.object;
-    const kind = s.metadata?.kind;
-    if (kind === "ff_platform") {
-      updateStore((st) => {
-        st.account.customerId = idOf(s.customer);
-        st.account.subscriptionId = idOf(s.subscription);
-        st.account.status = "active";
-      });
-      return "ff plan active";
-    }
-    if (kind === "ff_pack") {
-      await stripe.billing.creditGrants.create({
-        customer: idOf(s.customer)!,
-        name: "ff_ $100 prepaid pack",
-        category: "paid",
-        amount: { type: "monetary", monetary: { currency: "usd", value: 10000 } },
-        applicability_config: { scope: { price_type: "metered" } },
-      });
-      updateStore((st) => (st.account.packs += 1));
-      return "credit grant created";
-    }
-    if (kind === "cpa_plan") {
-      const plan = s.metadata?.plan as Store["cpaUser"]["plan"];
-      updateStore((st) => (st.cpaUser = { ...st.cpaUser, plan, customerId: idOf(s.customer) }));
-      return `cpa plan ${plan}`;
-    }
-    return "ignored checkout";
-  }
+  if (event.type === "checkout.session.completed") return applyCheckoutSession(event.data.object);
 
   if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
     if (idOf(event.data.object.customer) !== account.customerId) return "ignored invoice";
