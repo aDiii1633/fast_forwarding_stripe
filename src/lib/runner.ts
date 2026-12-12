@@ -1,4 +1,5 @@
 // Runs each scenario on its own Stripe test clock, then lets the oracle judge the real invoices.
+import { after } from "next/server";
 import type Stripe from "stripe";
 import * as cpa from "./cpa-billing";
 import { checkGuard, reportUsage } from "./ff-billing";
@@ -141,7 +142,8 @@ export async function startRun(manual?: Scenario): Promise<RunRecord> {
     })),
   };
   live.set(run.id, run);
-  void execute(run);
+  // after(): keeps the ~2 min run alive once the response is sent (Vercel would freeze a bare background promise).
+  after(() => execute(run));
   return run;
 }
 

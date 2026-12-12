@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ScenarioSchema } from "@/lib/rules";
 import { startRun } from "@/lib/runner";
 
+export const maxDuration = 300; // a full run takes ~2 min on test clocks
+
 // Empty body: full pack. Body { scenario }: judge one hand-built journey (same schema guard as AI output).
 export async function POST(req: Request) {
   try {
