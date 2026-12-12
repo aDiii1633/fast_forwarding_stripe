@@ -4,6 +4,25 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BillingView } from "@/lib/ff-billing";
 import type { RunRecord, ScenarioResult } from "@/lib/runner";
+import { scoreRun } from "@/lib/score";
+
+// The real diff each toggle switches on (src/lib/cpa-billing.ts), shown so judges see the fix, not a magic switch.
+const PATCH = {
+  priceRaise: `  ctx.monthRaised = true;
+- if (!fixes.priceRaise) return;   // nobody migrates existing subs
++ for (const sub of subscriptions) {
++   if (sub.price === monthV1)
++     stripe.subscriptions.update(sub.id, {
++       items: [{ id: item.id, price: monthV2 }],
++       proration_behavior: "none" });
++ }`,
+  rebuy: `- return startPlan(ctx, plan);    // 2nd subscription, double charge
++ invoiceItems.create({ amount: price });   // charge one period now
++ invoices.finalizeInvoice(); invoices.pay();
++ subscriptions.update(sub.id, {
++   trial_end: periodEnd + plan.days * DAY, // push next renewal back
++   proration_behavior: "none" });`,
+};
 
 type State = {
   fixes: { priceRaise: boolean; rebuy: boolean };
@@ -166,10 +185,20 @@ export default function Dashboard() {
               ))}
             </ul>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <Toggle label="Fix: migrate subscribers on price raise" on={state.fixes.priceRaise} disabled={busy || running}
-                onChange={(v) => act(() => post("/api/fix", { priceRaise: v }))} />
-              <Toggle label="Fix: re-buy extends the plan" on={state.fixes.rebuy} disabled={busy || running}
-                onChange={(v) => act(() => post("/api/fix", { rebuy: v }))} />
+              {(["priceRaise", "rebuy"] as const).map((k) => (
+                <div key={k}>
+                  <Toggle label={k === "priceRaise" ? "Fix: migrate subscribers on price raise" : "Fix: re-buy extends the plan"} on={state.fixes[k]} disabled={busy || running}
+                    onChange={(v) => act(() => post("/api/fix", { [k]: v }))} />
+                  <details className="mt-1.5 text-[11px]">
+                    <summary className="cursor-pointer text-slate-500 hover:text-slate-300">View the patch</summary>
+                    <pre className="mt-1 overflow-x-auto rounded-lg bg-black/40 p-2 font-mono leading-relaxed">
+                      {PATCH[k].split("\n").map((l, i) => (
+                        <div key={i} className={l.startsWith("+") ? "text-emerald-300" : l.startsWith("-") ? "text-rose-300" : "text-slate-400"}>{l}</div>
+                      ))}
+                    </pre>
+                  </details>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -242,10 +271,12 @@ export default function Dashboard() {
               ))}
             </div>
 
+            {run.status !== "running" && <TesterCheck run={run} />}
             {detail && <Detail r={detail} />}
             {run.status === "done" && (
               <p className="mt-4 text-xs text-slate-500">
-                Run {run.id} · billed {run.billedUnits} customer-months to your Stripe meter · test clocks kept as evidence until the next run.
+                Run {run.id} · billed {run.billedUnits} customer-months to your Stripe meter · test clocks kept as evidence until the next run ·{" "}
+                <a href={`/api/receipt?run=${run.id}`} className="text-[#7f8cff] underline">Download proof receipt (JSON)</a>
               </p>
             )}
             {run.error && <Notice tone="bad">{run.error}</Notice>}
@@ -334,6 +365,41 @@ function Detail({ r }: { r: ScenarioResult }) {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** "We tested the tester": planted bugs vs what FastForward actually caught. */
+function TesterCheck({ run }: { run: RunRecord }) {
+  const s = scoreRun(run);
+  const caught = s.planted.filter((p) => p.caught).length;
+  const allCaught = caught === s.planted.length;
+  return (
+    <div className="mt-5 grid gap-4 rounded-2xl border border-[#33A4FA]/40 bg-[#33A4FA]/[0.06] p-5 md:grid-cols-[auto_1fr]">
+      <div className="text-center md:border-r md:border-white/10 md:pr-6">
+        <div className="text-[11px] uppercase tracking-widest text-[#7f8cff]">Tester check</div>
+        {s.planted.length ? (
+          <div className={`mt-1 text-4xl font-bold ${allCaught ? "text-emerald-300" : "text-rose-300"}`}>{caught}/{s.planted.length}</div>
+        ) : (
+          <div className="mt-1 text-4xl font-bold text-emerald-300">0 bugs</div>
+        )}
+        <div className="text-xs text-slate-400">{s.planted.length ? "planted bugs caught" : "all fixes on · nothing planted"}</div>
+      </div>
+      <div className="space-y-1.5 text-sm">
+        {s.planted.map((p) => (
+          <div key={p.label} className="flex flex-wrap gap-x-2">
+            <span>{p.caught ? "✅" : "❌"}</span>
+            <span className="text-slate-200">{p.label}</span>
+            <span className="text-xs text-slate-500">{p.caught ? `caught by ${p.caughtBy.join(", ")}` : "missed"}</span>
+          </div>
+        ))}
+        <div className="text-xs text-slate-400">
+          {s.falseAlarms.length
+            ? `⚠ ${s.falseAlarms.length} fail(s) not explained by a planted bug: ${s.falseAlarms.join(", ")} — a real bug or a false alarm, worth a look.`
+            : "0 false alarms: every red card traces back to a real, planted bug."}
+        </div>
+        <div className="text-[11px] text-slate-500">We plant known bugs and check FastForward finds them. A tester you haven&apos;t tested is just a guess.</div>
       </div>
     </div>
   );
