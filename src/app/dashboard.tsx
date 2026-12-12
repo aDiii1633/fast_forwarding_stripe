@@ -16,7 +16,9 @@ type State = {
   billingError?: string;
 };
 type FixKey = keyof State["fixes"];
-type Source = "all" | "core" | "ai";
+type Source = "all" | "core" | "ai" | "manual";
+type Step = { day: number; type: "cancel" | "rebuy" | "raise_month_price" };
+const STEP_LABEL: Record<Step["type"], string> = { cancel: "Customer cancels", rebuy: "Customer buys the plan again", raise_month_price: "You raise the month price to $5.99" };
 type StatusFilter = "all" | "fail" | "pass";
 
 const usd = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
@@ -162,9 +164,9 @@ export default function Dashboard() {
   const ready = state.configured.stripe;
   const statusLabel = { none: "Not subscribed", active: "Active", past_due: "Payment failed", canceled: "Canceled" }[state.account.status] ?? state.account.status;
 
-  const startRun = () => {
+  const startRun = (scenario?: unknown) => {
     setSelected(undefined);
-    void act(() => post("/api/run"));
+    void act(() => post("/api/run", scenario ? { scenario } : undefined));
   };
 
   return (
@@ -197,7 +199,7 @@ export default function Dashboard() {
               Export receipt
             </a>
             <div className="ml-auto flex items-center gap-2">
-              <button onClick={startRun} disabled={busy || running || !ready} aria-label="Run crash test"
+              <button onClick={() => startRun()} disabled={busy || running || !ready} aria-label="Run crash test"
                 className="flex h-10 items-center gap-2 rounded-full bg-blurple px-4 text-sm font-semibold text-white shadow-lg shadow-blurple/30 transition hover:bg-blurple-dark active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
                 <IconFF className="h-4 w-4" />
                 {running ? `Checking… ${now?.judged ?? 0}/${now?.total ?? 0}` : "Run crash test"}
@@ -223,6 +225,7 @@ export default function Dashboard() {
             {/* Sidebar */}
             <nav aria-label="Sections" className="hidden w-[200px] shrink-0 flex-col gap-6 border-r border-line px-6 py-7 lg:flex">
               <NavGroup icon={<IconChart />} title="Crash test" items={[["Overview", "#overview"], ["Scenarios", "#scenarios"], ["Tester check", "#tester"], ["Evidence", "#evidence"]]} />
+              <NavGroup icon={<IconSpark />} title="Build" items={[["One scenario", "#builder"], ["Connect Stripe · soon", "#connect"]]} />
               <NavGroup icon={<IconWallet />} title="Billing" items={[["Your plan", "#plan"], ["Receipt", run && !running ? `/api/receipt?run=${run.id}` : "#evidence"]]} />
               <div className="mt-auto rounded-2xl bg-cloud p-3 text-[11px] text-body">
                 <div className="font-semibold text-ink">AI proposes,</div>
@@ -258,7 +261,7 @@ export default function Dashboard() {
                     ))}
                   </FilterBox>
                   <FilterBox title="Source">
-                    <Radio name="source" value={source} options={[["all", "All"], ["core", "Core pack"], ["ai", "AI-written"]]} onChange={setSource} />
+                    <Radio name="source" value={source} options={[["all", "All"], ["core", "Core pack"], ["ai", "AI-written"], ["manual", "Built by you"]]} onChange={setSource} />
                   </FilterBox>
                   <FilterBox title="Result">
                     <Radio name="status" value={statusFilter} options={[["all", "All"], ["fail", "Failed"], ["pass", "Passed"]]} onChange={setStatusFilter} />
@@ -324,7 +327,7 @@ export default function Dashboard() {
 
               {/* Big chart */}
               <div className="mt-4 rounded-3xl border border-line p-4 sm:p-6">
-                {detail ? <MoneyChart key={`${run?.id}-${detail.scenario.id}-${detail.status}`} r={detail} /> : <EmptyChart onRun={startRun} disabled={busy || running || !ready} />}
+                {detail ? <MoneyChart key={`${run?.id}-${detail.scenario.id}-${detail.status}`} r={detail} /> : <EmptyChart onRun={() => startRun()} disabled={busy || running || !ready} />}
                 <p className="mt-2 text-center text-xs text-muted">
                   {detail ? `Cumulative money per day · ${detail.scenario.title}` : "Each scenario runs on its own Stripe test clock"}
                 </p>
@@ -350,6 +353,11 @@ export default function Dashboard() {
                   {run.error && <Notice tone="bad">{run.error}</Notice>}
                 </>
               )}
+
+              <div className="mt-8 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+                <ScenarioBuilder disabled={busy || running || !ready} onRun={startRun} />
+                <ConnectStripe />
+              </div>
 
               {/* Your Pinstripe plan */}
               <div id="plan" className="mt-8 grid gap-4 rounded-3xl bg-cloud p-5 sm:p-6 lg:grid-cols-[1fr_1.2fr]">
@@ -557,7 +565,7 @@ function ScenarioCard({ i, r, active, onClick }: { i: number; r: ScenarioResult;
         <div className="text-sm font-semibold leading-snug">{r.scenario.title}</div>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge}`}>{r.status === "running" ? `day ${r.day}` : r.status}</span>
       </div>
-      <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">{r.source === "ai" ? <><IconSpark className="h-3 w-3 text-blurple" /> AI-written</> : "Core pack"} · {h} days</div>
+      <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">{r.source === "ai" ? <><IconSpark className="h-3 w-3 text-blurple" /> AI-written</> : r.source === "manual" ? "Built by you" : "Core pack"} · {h} days</div>
       <div className="relative mt-4 h-7">
         <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
         <div className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded bg-gradient-to-r from-blurple to-cyan transition-all duration-700" style={{ width: `${Math.min(100, (r.day / h) * 100)}%` }} />
@@ -649,6 +657,104 @@ function Detail({ r }: { r: ScenarioResult }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Build one customer journey by hand and judge only that (most teams test one change at a time). */
+function ScenarioBuilder({ disabled, onRun }: { disabled: boolean; onRun: (scenario: unknown) => void }) {
+  const [title, setTitle] = useState("My customer journey");
+  const [plan, setPlan] = useState<"week" | "month" | "year">("month");
+  const [coupon, setCoupon] = useState(false);
+  const [days, setDays] = useState(40);
+  const [steps, setSteps] = useState<Step[]>([{ day: 15, type: "rebuy" }]);
+  const field = "rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none transition focus:border-blurple focus:ring-4 focus:ring-blurple/15";
+  const setStep = (i: number, s: Partial<Step>) => setSteps((all) => all.map((x, k) => (k === i ? { ...x, ...s } : x)));
+
+  const run = () =>
+    onRun({
+      id: `manual-${Date.now().toString(36)}`,
+      title: title.trim() || "My customer journey",
+      why: "Built by hand in the scenario builder.",
+      horizonDays: days,
+      actions: [{ day: 0, type: "subscribe", plan, coupon }, ...steps],
+    });
+
+  return (
+    <section id="builder" aria-labelledby="builder-h" className="ff-rise rounded-3xl border border-line p-5 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="builder-h" className="text-sm font-semibold">Check one scenario</h2>
+        <span className="text-[11px] text-muted">Creates one test customer on its own Stripe test clock</span>
+      </div>
+      <p className="mt-1 text-xs text-body">Testing a single change? Build just that customer journey and judge only it. Faster and cheaper than the full pack.</p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted sm:col-span-2">
+          Name
+          <input className={field} value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="grid gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          Customer buys
+          <select className={field} value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)}>
+            <option value="week">Week plan · $1.99</option>
+            <option value="month">Month plan · $4.99</option>
+            <option value="year">Year plan · $29.99</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          Watch for (days)
+          <input type="number" min={14} max={90} className={field} value={days} onChange={(e) => setDays(Math.min(90, Math.max(14, Number(e.target.value) || 14)))} />
+        </label>
+        <label className="flex items-center gap-2 text-[13px] text-body sm:col-span-2">
+          <input type="checkbox" checked={coupon} onChange={(e) => setCoupon(e.target.checked)} className="h-4 w-4 accent-blurple" />
+          Uses the 20% coupon
+        </label>
+      </div>
+
+      <div className="mt-4 space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Then, what happens</div>
+        {steps.map((s, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] text-body">On day</span>
+            <input type="number" aria-label={`Day for step ${i + 1}`} min={1} max={days - 2} className={`${field} w-20`} value={s.day}
+              onChange={(e) => setStep(i, { day: Math.max(1, Math.min(days - 2, Number(e.target.value) || 1)) })} />
+            <select aria-label={`Event for step ${i + 1}`} className={`${field} min-w-0 flex-1`} value={s.type} onChange={(e) => setStep(i, { type: e.target.value as Step["type"] })}>
+              {(Object.keys(STEP_LABEL) as Step["type"][]).map((t) => <option key={t} value={t}>{STEP_LABEL[t]}</option>)}
+            </select>
+            <button onClick={() => setSteps((all) => all.filter((_, k) => k !== i))} aria-label={`Remove step ${i + 1}`}
+              className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-bad/10 hover:text-bad"><IconX className="h-4 w-4" /></button>
+          </div>
+        ))}
+        {steps.length < 7 && (
+          <button onClick={() => setSteps((all) => [...all, { day: Math.min(days - 2, (all.at(-1)?.day ?? 0) + 10), type: "cancel" }])}
+            className="text-[12px] font-semibold text-blurple transition hover:text-blurple-dark">+ Add a step</button>
+        )}
+      </div>
+
+      <button onClick={run} disabled={disabled}
+        className="mt-5 flex items-center gap-2 rounded-full bg-blurple px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blurple/30 transition hover:bg-blurple-dark active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
+        <IconFF className="h-4 w-4" /> Check this scenario
+      </button>
+    </section>
+  );
+}
+
+/** Version 2 teaser: read a real billing history and find what already went wrong. */
+function ConnectStripe() {
+  return (
+    <section id="connect" aria-labelledby="connect-h" className="ff-rise relative overflow-hidden rounded-3xl bg-ink p-5 text-white sm:p-6">
+      <div aria-hidden className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gradient-to-br from-blurple to-cyan opacity-60 blur-2xl" />
+      <div className="relative">
+        <span className="rounded-full bg-cyan/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-cyan">Coming soon</span>
+        <h2 id="connect-h" className="mt-3 text-xl font-bold leading-tight">Connect your Stripe account</h2>
+        <p className="mt-2 text-sm text-white/70">Plug in your real billing history, from last month to the last year. We replay it and show every problem that already cost you money.</p>
+        <ul className="mt-4 space-y-2 text-[13px] text-white/80">
+          {["Read-only: we look, never change", "Find old prices, double charges, failed payments", "See exactly how much money was lost, invoice by invoice", "Approve a fix in one click, so it never happens again"].map((t) => (
+            <li key={t} className="flex gap-2"><IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />{t}</li>
+          ))}
+        </ul>
+        <button disabled aria-disabled className="mt-5 cursor-not-allowed rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold text-white/60">Connect Stripe · coming soon</button>
+      </div>
+    </section>
   );
 }
 

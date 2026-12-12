@@ -17,9 +17,10 @@ export type Score = {
 };
 
 export function scoreRun(run: Pick<RunRecord, "fixes" | "results">): Score {
-  const live = BUGS.filter((b) => !run.fixes[b.key]);
   const failing = run.results.filter((r) => r.status === "fail");
   const touches = (ids: Action["type"][], r: (typeof failing)[number]) => r.scenario.actions.some((a) => ids.includes(a.type));
+  // A bug only counts when it is live AND some scenario in this run exercises it (a one-scenario run can't "miss" the rest).
+  const live = BUGS.filter((b) => !run.fixes[b.key] && run.results.some((r) => touches([b.trigger], r)));
   const planted = live.map((b) => {
     const caughtBy = failing.filter((r) => touches([b.trigger], r)).map((r) => r.scenario.id);
     return { label: b.label, caught: caughtBy.length > 0, caughtBy };

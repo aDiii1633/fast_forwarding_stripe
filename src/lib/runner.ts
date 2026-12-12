@@ -10,7 +10,7 @@ import { ensureCatalog, getStripe, US_ADDRESS } from "./stripe";
 
 export type ScenarioResult = {
   scenario: Scenario;
-  source: "core" | "ai";
+  source: "core" | "ai" | "manual";
   status: "queued" | "running" | "pass" | "fail" | "error";
   day: number;
   expected: Charge[];
@@ -119,10 +119,13 @@ async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<void>) {
   }));
 }
 
-export async function startRun(): Promise<RunRecord> {
+/** No argument: full pack (core + AI). With a scenario: judge just that one journey. */
+export async function startRun(manual?: Scenario): Promise<RunRecord> {
   if (liveRuns().some((r) => r.status === "running")) throw new Error("A run is already in progress.");
   const store = readStore();
-  const { scenarios, aiNote } = await buildScenarios();
+  const { scenarios, aiNote } = manual
+    ? { scenarios: [{ scenario: manual, source: "manual" as const }], aiNote: `Single scenario you built: ${manual.title}` }
+    : await buildScenarios();
   const units = scenarios.reduce((n, x) => n + customerMonths(x.scenario), 0);
   checkGuard(store, units); // budget guard runs BEFORE any expensive work (FAQ 31)
 
