@@ -53,7 +53,19 @@ const SCHEMA_DOC = `Return JSON {"scenarios":[...]}. Each scenario:
   {"day":N,"type":"extra_downloads","count":1-500} (payg only) ]}
 Every action day must be <= horizonDays - 2. Keep horizonDays <= 70 to keep runs fast.`;
 
-export async function buildScenarios(): Promise<{ scenarios: { scenario: Scenario; source: "core" | "ai" }[]; aiNote: string }> {
+type Built = { scenarios: { scenario: Scenario; source: "core" | "ai" }[]; aiNote: string };
+
+// ponytail: metered (payg) clocks take ~8 min to advance in Stripe vs ~1 min for the rest,
+// so a live demo skips them. Set FF_INCLUDE_PAYG=1 for the full pack.
+const isPayg = (s: Scenario) => s.actions.some((a) => a.type === "payg_start");
+
+export async function buildScenarios(): Promise<Built> {
+  const b = await buildAll();
+  if (process.env.FF_INCLUDE_PAYG === "1") return b;
+  return { ...b, scenarios: b.scenarios.filter((x) => !isPayg(x.scenario)) };
+}
+
+async function buildAll(): Promise<Built> {
   const core = CORE.map((scenario) => ({ scenario, source: "core" as const }));
   if (!process.env.OPENAI_API_KEY) return { scenarios: core, aiNote: "AI off (no OPENAI_API_KEY): core pack only." };
   try {
