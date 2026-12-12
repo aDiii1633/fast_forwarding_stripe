@@ -73,7 +73,7 @@ export default function CpaClient() {
           <span className="font-medium">Copy Paste Anything</span>
           <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">Demo clone · Stripe test mode</span>
         </div>
-        <Link href="/" className="rounded-full bg-[#3A4EFB] px-4 py-2 text-sm font-medium text-white">FastForward dashboard →</Link>
+        <Link href="/" className="rounded-full bg-[#3A4EFB] px-4 py-2 text-sm font-medium text-white">Pinstripe dashboard →</Link>
       </header>
 
       <section className="mx-auto max-w-6xl px-6 pt-8 text-center">

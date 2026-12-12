@@ -1,4 +1,4 @@
-// FastForward's OWN billing: $29/month platform fee + metered simulated customer-months (graduated tiers)
+// Pinstripe's OWN billing: $29/month platform fee + metered simulated customer-months (graduated tiers)
 // + $100 prepaid packs turned into credit grants. Access is granted only from verified webhooks.
 import type Stripe from "stripe";
 import { readStore, updateStore, type Store } from "./store";
@@ -8,8 +8,8 @@ export class GuardError extends Error {}
 
 export function checkGuard(store: Store, units: number) {
   const a = store.account;
-  if (a.status === "past_due") throw new GuardError("Your last FastForward payment failed. Update the card, then run again.");
-  if (a.status !== "active") throw new GuardError("Start the FastForward plan first (test card 4242 4242 4242 4242).");
+  if (a.status === "past_due") throw new GuardError("Your last Pinstripe payment failed. Update the card, then run again.");
+  if (a.status !== "active") throw new GuardError("Start the Pinstripe plan first (test card 4242 4242 4242 4242).");
   if (a.unitsThisMonth + units > a.capUnits)
     throw new GuardError(`This run needs ${units} customer-months. Monthly cap is ${a.capUnits}, already used ${a.unitsThisMonth}.`);
 }
@@ -18,7 +18,7 @@ async function ensureCustomer(): Promise<string> {
   const existing = readStore().account.customerId;
   // Older customers were created without an address; backfill it so India export rules let renewals charge.
   if (existing) return (await getStripe().customers.update(existing, { address: US_ADDRESS })).id;
-  const c = await getStripe().customers.create({ name: "ff_ CPA team (FastForward customer)", email: "billing@example.com", address: US_ADDRESS, metadata: { ff: "workspace" } });
+  const c = await getStripe().customers.create({ name: "ff_ CPA team (Pinstripe customer)", email: "billing@example.com", address: US_ADDRESS, metadata: { ff: "workspace" } });
   updateStore((s) => (s.account.customerId = c.id));
   return c.id;
 }

@@ -1,4 +1,4 @@
-// CI gate: `npm run crash` runs the billing crash test against a running FastForward server
+// CI gate: `npm run crash` runs the billing crash test against a running Pinstripe server
 // and exits 1 if any scenario is red, so a pull request that breaks billing can't merge.
 // Usage: npm run crash [-- --fixes=on|off]   (FF_URL defaults to http://localhost:3000)
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ async function main() {
     console.log(`Fixes switched ${fixesArg.toUpperCase()}`);
   }
   const { id } = await call<{ id: string }>("/api/run", { method: "POST" });
-  console.log(`▶▶ FastForward run ${id} started on Stripe test clocks…`);
+  console.log(`▶▶ Pinstripe run ${id} started on Stripe test clocks…`);
   const t0 = Date.now();
   let run: RunRecord | undefined;
   for (;;) {

@@ -6,8 +6,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "FastForward · crash-test your billing",
-  description: "Simulated customers on Stripe test clocks find billing bugs before real customers do.",
+  title: "Pinstripe · Hours of billing headaches, fixed in minutes",
+  description: "Hours of billing headaches, fixed in minutes.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

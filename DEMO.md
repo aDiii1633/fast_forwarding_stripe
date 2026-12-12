@@ -1,4 +1,4 @@
-# FastForward — Live demo script (Hinglish)
+# Pinstripe — Live demo script (Hinglish)
 
 Kul time: lagbhag 5–6 minute. Run khud 2–3 minute leta hai, us dauraan baat karte raho.
 
@@ -56,7 +56,7 @@ Check karo:
 Neeche **Tester check: 2/2** panel dikhao.
 
 > "Sabse important baat: tester ko kaun test karega? Humne jaan-boojh ke 2 bugs daale,
-> aur FastForward ne dono pakde. Aur 0 false alarms — har red card ek asli bug se juda hai.
+> aur Pinstripe ne dono pakde. Aur 0 false alarms — har red card ek asli bug se juda hai.
 > Jo tester khud test nahi hua, wo sirf andaaza hai."
 
 Bonus: agar AI scenario bhi red hai → "AI ne ek naya rasta dhoondha jo hum ne socha bhi nahi tha."
@@ -82,7 +82,7 @@ npm run crash -- --fixes=off
 Dashboard pe **"Download proof receipt (JSON)"** dabao → har verdict ke saath asli Stripe
 invoice ID, test clock ID. "Auditor ko ye do, sab saboot ek file me."
 
-## Step 7 — FastForward khud paisa kaise kamaata hai (45 sec)
+## Step 7 — Pinstripe khud paisa kaise kamaata hai (45 sec)
 
 Bill card dikhao:
 - **$29/month** platform fee (Subscription).
@@ -96,12 +96,12 @@ Bill card dikhao:
 > "Pehla customer: meri apni company, Copy Paste Anything, US market.
 > Price: $29/month plus usage. Target: har Stripe Billing waali SaaS jo price badalti hai ya
 > plans badalti hai. Chargebee aur Stripe ke paas time machine hai — par wo sirf ghadi chalaate hain.
-> **Ghadi faisla nahi karti, gantit karta hai.** FastForward — crash-test your billing before your customers do."
+> **Ghadi faisla nahi karti, gantit karta hai.** Pinstripe — Hours of billing headaches, fixed in minutes."
 
 ## Bonus story (agar judge puchhe "koi asli bug mila?")
 
 > "Haan! Banate waqt hamara Stripe account India ka tha. US customers ke renewals chupchap fail
-> ho rahe the kyunki Indian export rules me customer ka address chahiye. FastForward ke crash test
+> ho rahe the kyunki Indian export rules me customer ka address chahiye. Pinstripe ke crash test
 > ne hi ye pakda. Bina iske ye 30 din baad pata chalta."
 
 ## Judges ke sawaal, chhote jawaab

@@ -1,6 +1,6 @@
-# FastForward — crash-test your billing before your customers do
+# Pinstripe — Hours of billing headaches, fixed in minutes
 
-FastForward runs simulated customers through a company's real Stripe Billing setup on **Stripe test clocks**, months ahead in minutes. An AI writes tricky customer journeys; a **deterministic oracle** (plain TypeScript, no AI) computes what every invoice *should* be and flags each charge that is wrong. FastForward bills its own customers through Stripe: a platform fee plus a **metered, graduated** price per simulated customer-month, with **prepaid credit packs**.
+Pinstripe runs simulated customers through a company's real Stripe Billing setup on **Stripe test clocks**, months ahead in minutes. An AI writes tricky customer journeys; a **deterministic oracle** (plain TypeScript, no AI) computes what every invoice *should* be and flags each charge that is wrong. Pinstripe bills its own customers through Stripe: a platform fee plus a **metered, graduated** price per simulated customer-month, with **prepaid credit packs**.
 
 The system under test is a clone of our own product, **Copy Paste Anything** (desktop downloader, free 3 downloads/day + week/month/year plans), with its US pricing on Stripe. The clone never downloads anything; downloads are simulated.
 
@@ -19,11 +19,11 @@ Test cards: `4242 4242 4242 4242` (works), `4000 0000 0000 0002` (declined), `40
 ## 3-minute demo
 
 1. **CPA clone** (`/cpa`): simulate downloads until the free quota (3/UTC day) blocks you, pick the month plan, pay with 4242. The plan unlocks only when the **webhook** arrives, not on redirect.
-2. **FastForward** (`/`): *Start plan* ($29/mo + usage) with 4242. The webhook unlocks runs. Try 4000…0002 to show a declined card keeps runs locked.
+2. **Pinstripe** (`/`): *Start plan* ($29/mo + usage) with 4242. The webhook unlocks runs. Try 4000…0002 to show a declined card keeps runs locked.
 3. **Run crash test**: 8 core scenarios + up to 4 AI-written ones, each on its own test clock. Watch time fast-forward.
 4. Two planted bugs fail: **price raise not applied to existing subscribers** (under-billing) and **re-buy creates a second subscription** (double charge). Open a failing card: rules vs Stripe, day by day, with the real invoice id.
 5. Flip both **Fix** switches, run again: green.
-6. *Your FastForward bill*: the run's simulated customer-months are on the meter; the upcoming invoice preview and credit balance come straight from Stripe.
+6. *Your Pinstripe bill*: the run's simulated customer-months are on the meter; the upcoming invoice preview and credit balance come straight from Stripe.
 
 ## How it works
 
