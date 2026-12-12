@@ -186,7 +186,7 @@ export default function Dashboard() {
             </ul>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {(["priceRaise", "rebuy"] as const).map((k) => (
-                <div key={k}>
+                <div key={k} className="min-w-0">
                   <Toggle label={k === "priceRaise" ? "Fix: migrate subscribers on price raise" : "Fix: re-buy extends the plan"} on={state.fixes[k]} disabled={busy || running}
                     onChange={(v) => act(() => post("/api/fix", { [k]: v }))} />
                   <details className="mt-1.5 text-[11px]">
